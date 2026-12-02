@@ -33,8 +33,10 @@ def validate_document(data: Any, kind: str = "sbom") -> dict[str, Any]:
         )
     elif kind == "waivers":
         name = "waivers-1.0.schema.json"
+    elif kind == "diff":
+        name = "diff-1.0.schema.json"
     elif kind != "sbom":
-        raise ValueError("Kind must be sbom, report or waivers")
+        raise ValueError("Kind must be sbom, report, waivers or diff")
     elif (
         isinstance(data, dict)
         and data.get("bomFormat") == "CycloneDX"
