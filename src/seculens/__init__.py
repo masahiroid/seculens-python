@@ -4,6 +4,7 @@ from .analysis import analyze, check_lifecycle_scripts
 from .core import scan_sbom, sha256
 from .cvss4 import cvss4_score
 from .database import fetch_database, validate_database
+from .diff import diff_findings, diff_reports, failing_new
 from .integrity import (
     check_lockfile_integrity,
     check_package_cool_off,
@@ -21,7 +22,7 @@ from .validation import validate_document
 from .waivers import apply_waivers, is_calendar_date, unwaived, validate_waivers
 from .word import write_word_report
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 __all__ = [
     "scan_sbom",
     "validate_document",
@@ -34,6 +35,9 @@ __all__ = [
     "component_priority",
     "validate_context",
     "apply_waivers",
+    "diff_findings",
+    "diff_reports",
+    "failing_new",
     "validate_waivers",
     "unwaived",
     "is_calendar_date",

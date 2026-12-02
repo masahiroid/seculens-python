@@ -144,6 +144,20 @@ seculens scan sbom.json --db osv.json --waivers waivers.json --fail-on-findings
 - A waiver that has expired adds a `WAIVER-EXPIRED` review finding and no longer applies. A waiver that matches nothing adds `WAIVER-UNMATCHED`.
 - `seculens validate waivers.json --kind waivers` checks a file against `schemas/waivers-1.0.schema.json`. MCP `seculens_scan` accepts the same object as `waivers`.
 
+## Baseline diffs
+
+Compare two `report.json` files, for example last month's report and today's:
+
+```sh
+seculens diff baseline/report.json reports/report.json -o diff.json --fail-on-new
+```
+
+- Findings are paired by category, rule ID, subject and file; line numbers, summaries and evidence are ignored. Duplicate keys pair in report order.
+- Each entry is `new`, `resolved`, `changed` or `unchanged`. `changes` lists which of `status`, `severity` (level), `priority` (level) and `waiver` differ.
+- A current finding without a waiver carries the baseline waiver as `carriedWaiver` while that waiver is still active on the current report's date (UTC). An expired baseline waiver is not carried and the entry is `changed`.
+- Without `-o` the diff JSON is printed. `--fail-on-new` exits `1` when a new finding is an affected vulnerability, a denied license or a security candidate without a waiver. Invalid reports exit `2`.
+- The output follows `schemas/diff-1.0.schema.json` (`seculens validate diff.json --kind diff`). MCP `seculens_diff` takes `baselinePath` and `currentPath`.
+
 ## Python analysis
 
 `--source` parses `.py` files without importing or executing them. Rules review `eval` / `exec`, OS shell calls, `subprocess` with literal `shell=True`, pickle deserialization and YAML loading without an explicit safe loader. Complexity review triggers above cyclomatic 10 or nesting 4. Imports and aliases are recognized syntactically; shadowing, dynamic aliases, data flow and exploitability are not resolved. Syntax errors become coverage findings. Virtual environments, dependency/build directories and symlinks are skipped. JS/TS source analysis belongs to the [TypeScript implementation](https://github.com/masahiroid/seculens); PHP source analysis is available in the [independent PHP implementation](https://github.com/masahiroid/seculens-php).
@@ -154,6 +168,7 @@ seculens scan sbom.json --db osv.json --waivers waivers.json --fail-on-findings
 seculens validate sbom.json                 # SPDX 2.2/2.3 or CycloneDX 1.4–1.7 JSON
 seculens validate report.json --kind report # SecuLens report schema 1.1–1.3
 seculens validate waivers.json --kind waivers # SecuLens waiver file 1.0
+seculens validate diff.json --kind diff       # SecuLens report diff 1.0
 ```
 
 Validation runs offline against the official schemas bundled in `schemas/` (see its README for sources, hashes and licenses). Output is JSON `{valid, schema, errors[]}`. Exit code `0` means valid; `2` means invalid, an unsupported version, or an input error. Schema validation checks structure and formats only; it does not prove an SBOM is complete or that findings are correct.

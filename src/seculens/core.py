@@ -14,6 +14,8 @@ from .priority import apply_priorities
 from .sbom import parse_sbom
 from .severity import merge_severity, record_severity
 
+VERSION = "1.8.0"
+
 LIMITATIONS = [
     "No match means no matching record in the supplied database snapshot, not absence of vulnerabilities.",
     "License policy checks are not a legal compliance determination.",
@@ -44,7 +46,7 @@ def scan_sbom(
     policy = validate_policy({} if policy is None else policy)
     report: dict[str, Any] = {
         "schemaVersion": "1.3",
-        "tool": {"name": "SecuLens", "version": "1.7.0"},
+        "tool": {"name": "SecuLens", "version": VERSION},
         "createdAt": created_at
         or datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "customer": customer,

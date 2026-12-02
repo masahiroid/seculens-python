@@ -8,11 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from .analysis import analyze
-from .core import scan_sbom, sha256
+from .core import VERSION, scan_sbom, sha256
 from .database import fetch_database, validate_database
+from .diff import diff_reports
 from .integrity import check_lockfile_integrity, check_package_cool_off, parse_cool_off_days
 from .licenses import evaluate_license
 from .sbom import parse_sbom
+from .validation import validate_document
 from .waivers import apply_waivers, unwaived, validate_waivers
 from .word import write_word_report
 
@@ -127,7 +129,35 @@ MCP_TOOLS = [
             "required": ["sbomPath", "outputDir"],
         },
     },
+    {
+        "name": "seculens_diff",
+        "description": (
+            "Compare the findings of a baseline report.json with a current report.json "
+            "(new, resolved, changed, unchanged)"
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "baselinePath": {
+                    "type": "string",
+                    "description": "Path to the earlier SecuLens report.json",
+                },
+                "currentPath": {
+                    "type": "string",
+                    "description": "Path to the later SecuLens report.json",
+                },
+            },
+            "required": ["baselinePath", "currentPath"],
+        },
+    },
 ]
+
+
+def _read_report(file: str) -> dict[str, Any]:
+    data = json.loads(Path(file).resolve().read_text(encoding="utf-8"))
+    if not validate_document(data, "report")["valid"]:
+        raise ValueError(f"{file} is not a valid SecuLens report")
+    return data
 
 
 def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
@@ -142,7 +172,7 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "seculens-python", "version": "1.7.0"},
+                "serverInfo": {"name": "seculens-python", "version": "1.8.0"},
             },
         }
 
@@ -287,6 +317,16 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                         "reportDocx": str(docx_path),
                         "findingsCount": len(report["findings"]),
                     },
+                    indent=2,
+                )
+            elif name == "seculens_diff":
+                content_text = json.dumps(
+                    diff_reports(
+                        _read_report(args["baselinePath"]),
+                        _read_report(args["currentPath"]),
+                        VERSION,
+                    ),
+                    ensure_ascii=False,
                     indent=2,
                 )
             else:

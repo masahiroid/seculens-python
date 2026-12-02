@@ -11,8 +11,9 @@ import tempfile
 from pathlib import Path
 
 from .analysis import analyze
-from .core import scan_sbom, sha256
+from .core import VERSION, scan_sbom, sha256
 from .database import fetch_database, validate_database
+from .diff import diff_reports, failing_new
 from .integrity import check_lockfile_integrity, check_package_cool_off, parse_cool_off_days
 from .mcp import run_mcp_server
 from .sbom import parse_sbom
@@ -33,6 +34,15 @@ def _json(text: str):
     return json.loads(text)
 
 
+def _read_report(file: Path) -> dict:
+    data = _json(file.read_text(encoding="utf-8"))
+    result = validate_document(data, "report")
+    if not result["valid"]:
+        errors = "; ".join(f"{e['path'] or '/'} {e['message']}" for e in result["errors"])
+        raise ValueError(f"{file} is not a valid SecuLens report: {errors}")
+    return data
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         return _main(argv)
@@ -45,14 +55,25 @@ def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="seculens", description="SBOM assessment and evidence-based customer reports"
     )
-    parser.add_argument("--version", action="version", version="1.7.0")
+    parser.add_argument("--version", action="version", version="1.8.0")
     commands = parser.add_subparsers(dest="command", required=True)
     interactive = commands.add_parser("wizard", help="Interactive setup in English or Japanese")
     interactive.add_argument("--lang", choices=("en", "ja"))
     commands.add_parser("mcp", help="Start the SecuLens Model Context Protocol (MCP) stdio server")
     validation = commands.add_parser("validate", help="Validate SBOM or report JSON offline")
     validation.add_argument("file", type=Path)
-    validation.add_argument("--kind", choices=("sbom", "report", "waivers"), default="sbom")
+    validation.add_argument("--kind", choices=("sbom", "report", "waivers", "diff"), default="sbom")
+    compare = commands.add_parser(
+        "diff", help="Compare the findings of a baseline report.json with a current report.json"
+    )
+    compare.add_argument("baseline", type=Path)
+    compare.add_argument("current", type=Path)
+    compare.add_argument("-o", "--output", type=Path, help="Write the diff JSON to a file")
+    compare.add_argument(
+        "--fail-on-new",
+        action="store_true",
+        help="Exit 1 for new affected vulnerabilities, denied licenses or security candidates",
+    )
     sbom = commands.add_parser("sbom", help="Generate CycloneDX or SPDX JSON using Syft")
     sbom.add_argument("project", type=Path)
     sbom.add_argument("--format", choices=("cyclonedx", "spdx"), default="cyclonedx")
@@ -108,6 +129,24 @@ def _main(argv: list[str] | None = None) -> int:
             result = validate_document(json.loads(opts.file.read_text(encoding="utf-8")), opts.kind)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0 if result["valid"] else 2
+        if opts.command == "diff":
+            diff = diff_reports(_read_report(opts.baseline), _read_report(opts.current), VERSION)
+            text = json.dumps(diff, ensure_ascii=False, indent=2) + "\n"
+            if opts.output:
+                opts.output.write_text(text, encoding="utf-8")
+                opts.output.chmod(0o600)
+                counts = diff["summary"]
+                print(
+                    f"新規 {counts['new']}件、解消 {counts['resolved']}件、変更 {counts['changed']}件、"
+                    f"変更なし {counts['unchanged']}件。差分: {opts.output}"
+                    if ui_language == "ja"
+                    else f"{counts['new']} new; {counts['resolved']} resolved; "
+                    f"{counts['changed']} changed; {counts['unchanged']} unchanged. "
+                    f"Diff: {opts.output}"
+                )
+            else:
+                sys.stdout.write(text)
+            return 1 if opts.fail_on_new and failing_new(diff) else 0
         if opts.command == "sbom":
             if not opts.project.is_dir():
                 raise ValueError("Project must be a directory")
