@@ -108,7 +108,7 @@ def _side(report: dict[str, Any]) -> dict[str, Any]:
 def diff_reports(baseline: dict[str, Any], current: dict[str, Any], version: str) -> dict[str, Any]:
     """Diff two validated reports, evaluating carried waivers on the current report's date."""
     return {
-        "schemaVersion": "1.0",
+        "schemaVersion": "1.1",
         "tool": {"name": "SecuLens", "version": version},
         "baseline": _side(baseline),
         "current": _side(current),

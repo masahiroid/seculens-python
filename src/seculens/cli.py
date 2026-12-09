@@ -16,7 +16,9 @@ from .database import fetch_database, validate_database
 from .diff import diff_reports, failing_new
 from .integrity import check_lockfile_integrity, check_package_cool_off, parse_cool_off_days
 from .mcp import run_mcp_server
+from .notes import NOTES_LIMITATION, apply_notes, validate_notes
 from .sbom import parse_sbom
+from .template import validate_template
 from .validation import validate_document
 from .waivers import WAIVER_LIMITATION, apply_waivers, unwaived, validate_waivers
 from .wizard import wizard
@@ -55,14 +57,16 @@ def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="seculens", description="SBOM assessment and evidence-based customer reports"
     )
-    parser.add_argument("--version", action="version", version="1.8.0")
+    parser.add_argument("--version", action="version", version="1.9.0")
     commands = parser.add_subparsers(dest="command", required=True)
     interactive = commands.add_parser("wizard", help="Interactive setup in English or Japanese")
     interactive.add_argument("--lang", choices=("en", "ja"))
     commands.add_parser("mcp", help="Start the SecuLens Model Context Protocol (MCP) stdio server")
     validation = commands.add_parser("validate", help="Validate SBOM or report JSON offline")
     validation.add_argument("file", type=Path)
-    validation.add_argument("--kind", choices=("sbom", "report", "waivers", "diff"), default="sbom")
+    validation.add_argument(
+        "--kind", choices=("sbom", "report", "waivers", "diff", "notes", "template"), default="sbom"
+    )
     compare = commands.add_parser(
         "diff", help="Compare the findings of a baseline report.json with a current report.json"
     )
@@ -92,6 +96,16 @@ def _main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Waiver JSON: waived findings stay in the report but do not set the exit code",
     )
+    scan.add_argument(
+        "--notes",
+        type=Path,
+        help="Reviewer notes JSON: notes are attached to matching findings",
+    )
+    scan.add_argument(
+        "--template",
+        type=Path,
+        help="Report template JSON: title, introduction, closing and layout defaults for the Word report",
+    )
     scan.add_argument("--source", type=Path, help="Run Python AST review rules")
     scan.add_argument(
         "--cool-off",
@@ -104,9 +118,9 @@ def _main(argv: list[str] | None = None) -> int:
     )
     scan.add_argument("--customer", default="Customer")
     scan.add_argument("--target", help="Human-readable system or project name")
-    scan.add_argument("--report-style", choices=("standard", "customer"), default="standard")
-    scan.add_argument("--issuer", default="", help="Report preparer name for the customer cover")
-    scan.add_argument("--lang", choices=("en", "ja"), default="en")
+    scan.add_argument("--report-style", choices=("standard", "customer"))
+    scan.add_argument("--issuer", help="Report preparer name for the customer cover")
+    scan.add_argument("--lang", choices=("en", "ja"))
     scan.add_argument("-o", "--output", type=Path, default=Path("reports"))
     scan.add_argument("--fail-on-findings", action="store_true")
     args = list(sys.argv[1:] if argv is None else argv)
@@ -173,6 +187,19 @@ def _main(argv: list[str] | None = None) -> int:
             )
             return 0
         # Read every input before writing output evidence, even when paths overlap.
+        template = (
+            validate_template(_json(opts.template.read_text(encoding="utf-8")))
+            if opts.template
+            else {}
+        )
+        # Explicit command-line options win over the template; the template wins over defaults.
+        for option, key, default in (
+            ("report_style", "style", "standard"),
+            ("lang", "language", "en"),
+            ("issuer", "issuer", ""),
+        ):
+            if getattr(opts, option) is None:
+                setattr(opts, option, template.get(key, default))
         input_text = opts.sbom.read_text(encoding="utf-8")
         parsed = parse_sbom(_json(input_text))
         if opts.db:
@@ -192,6 +219,9 @@ def _main(argv: list[str] | None = None) -> int:
             validate_waivers(_json(opts.waivers.read_text(encoding="utf-8")))
             if opts.waivers
             else None
+        )
+        notes = (
+            validate_notes(_json(opts.notes.read_text(encoding="utf-8"))) if opts.notes else None
         )
         report = scan_sbom(
             input_text,
@@ -217,6 +247,9 @@ def _main(argv: list[str] | None = None) -> int:
                 report["findings"], waivers["waivers"], report["createdAt"][:10]
             )
             report["limitations"].append(WAIVER_LIMITATION)
+        if notes is not None:
+            report["findings"] = apply_notes(report["findings"], notes["notes"])
+            report["limitations"].append(NOTES_LIMITATION)
         opts.output.mkdir(parents=True, exist_ok=True, mode=0o700)
         with tempfile.TemporaryDirectory(prefix=".seculens-", dir=opts.output) as folder:
             temporary = Path(folder)
@@ -231,6 +264,10 @@ def _main(argv: list[str] | None = None) -> int:
                 opts.lang,
                 style=opts.report_style,
                 issuer=opts.issuer,
+                title=template.get("title"),
+                introduction=template.get("introduction"),
+                closing=template.get("closing"),
+                include_components=template.get("includeComponents", True),
             )
             for name in ("sbom.json", "database.json", "report.json", "report.docx"):
                 artifact = temporary / name

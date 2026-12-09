@@ -50,6 +50,8 @@ _TRANSLATIONS = {
     "Packagist matching follows Composer version normalization (up to four numeric parts and dev/alpha/beta/RC/stable/patch stability); branch versions such as dev-main or 1.x-dev are unassessed.": "PackagistはComposerのバージョン正規化（最大4桁の数値とdev/alpha/beta/RC/stable/patchの安定度）に従って照合します。dev-mainや1.x-devなどのブランチ指定は未判定になります。",
     "Waivers record customer-approved decisions that SecuLens does not verify; waived findings remain in the report and are excluded only from exit codes.": "適用除外（waiver）は顧客が承認した判断を記録したもので、SecuLensはその内容を検証しません。適用除外した指摘は報告書に残り、終了コードの判定からのみ除外されます。",
     "Remediate the finding or renew the waiver after a new review.": "指摘に対応するか、再審査のうえ適用除外を更新してください。",
+    "Reviewer notes are supplied commentary that SecuLens does not verify.": "レビュアーノートは提供されたコメントであり、SecuLensはその内容を検証しません。",
+    "Remove the note, or correct its ruleId or subject.": "ノートを削除するか、ruleIdまたはsubjectを修正してください。",
     "Remove the waiver, or correct its ruleId or subject.": "適用除外を削除するか、ruleIdまたはsubjectを修正してください。",
 }
 
@@ -109,6 +111,10 @@ def write_word_report(
     *,
     style: str = "standard",
     issuer: str = "",
+    title: str | None = None,
+    introduction: str | None = None,
+    closing: str | None = None,
+    include_components: bool = True,
 ) -> None:
     if language not in ("en", "ja"):
         raise ValueError("Language must be en or ja")
@@ -141,11 +147,16 @@ def write_word_report(
     if ja:
         _embed_font(document)
     document.core_properties.author = issuer or "SecuLens"
-    document.core_properties.title = "Software Security Assessment Report"
+    document.core_properties.title = title or "Software Security Assessment Report"
     p = document.add_paragraph
 
     def localize(text: str) -> str:
         return _TRANSLATIONS.get(text, text) if ja else text
+
+    def action(finding: dict[str, Any]) -> str:
+        if ja and finding.get("remediation"):
+            return f"{finding['remediation']['upgradeTo']}以降へ更新し（使用したDBでこれらのアドバイザリに該当しない最小のバージョン）、更新後の動作を検証してください。"
+        return localize(finding["recommendation"])
 
     def status(value: str) -> str:
         return _STATUS.get(value, value) if ja else value
@@ -167,10 +178,16 @@ def write_word_report(
                 footer.add_run(" / ")
         for run in footer.runs:
             run.font.size = Pt(8)
-        front(document, report, findings, ja, issuer)
+        front(document, report, findings, ja, issuer, title, introduction)
     else:
         document.add_heading(
-            "ソフトウェアセキュリティ検査報告書" if ja else "Software Security Assessment Report", 0
+            title
+            or (
+                "ソフトウェアセキュリティ検査報告書"
+                if ja
+                else "Software Security Assessment Report"
+            ),
+            0,
         )
         p(f"{report['customer']} | SecuLens {report['tool']['version']}")
         p(f"{'対象' if ja else 'Target'} {report['target']} | {report['createdAt']}")
@@ -179,6 +196,8 @@ def write_word_report(
             if ja
             else f"Assessed {len(components)} SBOM components. {vulnerable} components matched known vulnerability records; {unresolved} components have incomplete vulnerability assessments. Review the findings and follow-up actions below."
         )
+        if introduction:
+            p(introduction)
         document.add_heading("検査範囲と根拠" if ja else "Scope and Evidence", 1)
         p(f"{report['sbom']['format']} {report['sbom']['version']}")
         p(f"SBOM SHA256 {report['sbomSha256']}")
@@ -248,7 +267,11 @@ def write_word_report(
                     f"{waiver['justification']} | {waiver['source']}"
                 )
             p(f"{'根拠' if ja else 'Evidence'} {finding['evidence']}")
-            p(f"{'推奨対応' if ja else 'Action'} {localize(finding['recommendation'])}")
+            p(f"{'推奨対応' if ja else 'Action'} {action(finding)}")
+            for note in finding.get("notes", []):
+                p(
+                    f"{'レビュアーノート' if ja else 'Reviewer note'} {note['author']}: {note['text']}"
+                )
             if finding.get("aliases"):
                 p(f"{'関連ID' if ja else 'Aliases'} {', '.join(finding['aliases'])}")
             references = sorted(
@@ -276,6 +299,7 @@ def write_word_report(
                 paragraphs[-1].paragraph_format.keep_with_next = False
     if customer_mode:
         document.add_page_break()
+    if customer_mode and include_components:
         document.add_heading("4 構成部品の評価状況" if ja else "4 Component Assessment Coverage", 1)
         rows = [
             [
@@ -296,7 +320,11 @@ def write_word_report(
                 ]
             )
         customer_table(document, rows, [65, 25, 30, 50], compact=True)
-        document.add_heading("5 検査の根拠と制約" if ja else "5 Evidence and Limitations", 1)
+    if customer_mode:
+        number = 5 if include_components else 4
+        document.add_heading(
+            f"{number} 検査の根拠と制約" if ja else f"{number} Evidence and Limitations", 1
+        )
         source_analysis = report.get("sourceAnalysis")
         if source_analysis:
             p(
@@ -322,7 +350,7 @@ def write_word_report(
             paragraph = p(text)
             for run in paragraph.runs:
                 run.font.size = Pt(9)
-    else:
+    elif include_components:
         document.add_heading("構成部品の評価状況" if ja else "Component Assessment Coverage", 1)
         for component in components:
             check = next((c for c in report["checks"] if c["componentId"] == component["id"]), {})
@@ -333,4 +361,6 @@ def write_word_report(
         document.add_heading("制約と確認事項" if ja else "Limitations and Review Notes", 1)
     for text in report["limitations"] + report["sbom"]["warnings"]:
         p(localize(text))
+    if closing:
+        p(closing)
     document.save(file)

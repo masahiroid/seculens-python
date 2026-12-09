@@ -11,10 +11,11 @@ from .database import validate_database
 from .licenses import license_findings, validate_policy
 from .matcher import match_record, same_package, supported_version
 from .priority import apply_priorities
+from .remediation import upgrade_target
 from .sbom import parse_sbom
 from .severity import merge_severity, record_severity
 
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 
 LIMITATIONS = [
     "No match means no matching record in the supplied database snapshot, not absence of vulnerabilities.",
@@ -45,7 +46,7 @@ def scan_sbom(
     validate_database(records)
     policy = validate_policy({} if policy is None else policy)
     report: dict[str, Any] = {
-        "schemaVersion": "1.3",
+        "schemaVersion": "1.4",
         "tool": {"name": "SecuLens", "version": VERSION},
         "createdAt": created_at
         or datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
@@ -62,6 +63,8 @@ def scan_sbom(
         "findings": [],
         "limitations": list(LIMITATIONS),
     }
+    # Matched OSV records per vulnerability finding, keyed by object identity.
+    records_of: dict[int, list[dict[str, Any]]] = {}
     for component in sbom["components"]:
         report["findings"].extend(license_findings(component, policy))
         if not supported_version(component):
@@ -115,20 +118,20 @@ def scan_sbom(
                 )
                 continue
             matched = True
-            report["findings"].append(
-                {
-                    "category": "vulnerability",
-                    "ruleId": record["id"],
-                    "subject": component["id"],
-                    "status": "affected",
-                    "summary": record.get("summary") or record["id"],
-                    "evidence": f"{component['ecosystem']}:{component['name']}@{component['version']}; matched against affected versions/ranges in {record['id']}",
-                    "recommendation": "Review the advisory references for a fixed version and validate the upgrade.",
-                    "severity": record_severity(record, component),
-                    "aliases": record.get("aliases", []),
-                    "references": [ref["url"] for ref in record.get("references", [])],
-                }
-            )
+            finding = {
+                "category": "vulnerability",
+                "ruleId": record["id"],
+                "subject": component["id"],
+                "status": "affected",
+                "summary": record.get("summary") or record["id"],
+                "evidence": f"{component['ecosystem']}:{component['name']}@{component['version']}; matched against affected versions/ranges in {record['id']}",
+                "recommendation": "Review the advisory references for a fixed version and validate the upgrade.",
+                "severity": record_severity(record, component),
+                "aliases": record.get("aliases", []),
+                "references": [ref["url"] for ref in record.get("references", [])],
+            }
+            records_of[id(finding)] = [record]
+            report["findings"].append(finding)
         check = {
             "componentId": component["id"],
             "status": "unassessed" if uncertain else "matched" if matched else "no-match",
@@ -143,6 +146,7 @@ def scan_sbom(
             groups.append(finding)
             continue
         merged = dict(finding)
+        merged_records = records_of[id(finding)]
         changed = True
         while changed:
             changed = False
@@ -161,8 +165,18 @@ def scan_sbom(
                     references=sorted(set(merged["references"] + other["references"])),
                     evidence=" | ".join(sorted([merged["evidence"], other["evidence"]])),
                 )
+                merged_records = merged_records + records_of[id(other)]
                 groups.pop(index)
                 changed = True
+        component = next(c for c in sbom["components"] if c["id"] == merged["subject"])
+        upgrade_to = upgrade_target(component, merged_records)
+        if upgrade_to is not None:
+            merged["remediation"] = {"upgradeTo": upgrade_to}
+            merged["recommendation"] = (
+                f"Upgrade to {upgrade_to} or later, the lowest version not affected by these "
+                "advisories in the supplied database, and validate the upgrade."
+            )
+        records_of[id(merged)] = merged_records
         groups.append(merged)
     if "context" in policy:
         apply_priorities(groups, sbom["components"], policy["context"])
