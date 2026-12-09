@@ -16,13 +16,16 @@ from .integrity import (
 from .licenses import evaluate_license
 from .matcher import match_record
 from .mcp import MCP_TOOLS, handle_mcp_request, run_mcp_server
+from .notes import apply_notes, validate_notes
 from .priority import component_priority, validate_context
+from .remediation import upgrade_target
 from .sbom import compute_dependency_depths, parse_sbom
+from .template import validate_template
 from .validation import validate_document
 from .waivers import apply_waivers, is_calendar_date, unwaived, validate_waivers
 from .word import write_word_report
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 __all__ = [
     "scan_sbom",
     "validate_document",
@@ -39,6 +42,10 @@ __all__ = [
     "diff_reports",
     "failing_new",
     "validate_waivers",
+    "apply_notes",
+    "validate_notes",
+    "validate_template",
+    "upgrade_target",
     "unwaived",
     "is_calendar_date",
     "fetch_database",

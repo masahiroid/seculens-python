@@ -68,11 +68,14 @@ def test_cli_waiver_keeps_finding_and_clears_exit_code(tmp_path):
     finding = next(f for f in report["findings"] if f["category"] == "vulnerability")
     assert finding["status"] == "affected"
     assert finding["waiver"]["source"] == "waivers[0]"
-    assert report["schemaVersion"] == "1.3"
+    assert report["schemaVersion"] == "1.4"
     assert validate_document(report, "report")["valid"] is True
     older = {**report, "schemaVersion": "1.2"}
     assert validate_document(older, "report")["valid"] is False
-    older["findings"] = [{k: v for k, v in f.items() if k != "waiver"} for f in report["findings"]]
+    older["findings"] = [
+        {k: v for k, v in f.items() if k not in ("waiver", "remediation")}
+        for f in report["findings"]
+    ]
     assert validate_document(older, "report")["valid"] is True
     waivers.write_text(json.dumps(_waiver_file("SECULENS-DEMO-001", "2000-01-01")))
     assert main(args) == 1

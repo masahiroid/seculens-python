@@ -133,14 +133,22 @@ def table(
 
 
 def front(
-    document: Any, report: dict[str, Any], findings: list[dict[str, Any]], ja: bool, issuer: str
+    document: Any,
+    report: dict[str, Any],
+    findings: list[dict[str, Any]],
+    ja: bool,
+    issuer: str,
+    title: str | None = None,
+    introduction: str | None = None,
 ) -> None:
     brand = document.add_paragraph()
     brand.paragraph_format.space_before = Pt(75)
     run = brand.add_run("SecuLens")
     run.bold, run.font.size = True, Pt(28)
     document.add_heading(
-        "ソフトウェアセキュリティ評価報告書" if ja else "Software Security Assessment Report", 0
+        title
+        or ("ソフトウェアセキュリティ評価報告書" if ja else "Software Security Assessment Report"),
+        0,
     )
     document.add_paragraph(
         "脆弱性とライセンスの評価およびコード確認"
@@ -177,6 +185,8 @@ def front(
         if ja
         else f"{urgent} findings are Critical or High. Prioritize review of available fixes and deployment context. Unrated findings also require severity review."
     )
+    if introduction:
+        document.add_paragraph(introduction)
     actions = (
         [
             "優先して修正情報と影響を確認",

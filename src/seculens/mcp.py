@@ -13,6 +13,7 @@ from .database import fetch_database, validate_database
 from .diff import diff_reports
 from .integrity import check_lockfile_integrity, check_package_cool_off, parse_cool_off_days
 from .licenses import evaluate_license
+from .notes import apply_notes, validate_notes
 from .sbom import parse_sbom
 from .validation import validate_document
 from .waivers import apply_waivers, unwaived, validate_waivers
@@ -48,6 +49,10 @@ MCP_TOOLS = [
                 "waivers": {
                     "type": "object",
                     "description": "Waiver file contents (schemaVersion 1.0); waived findings keep their status and gain a waiver record",
+                },
+                "notes": {
+                    "type": "object",
+                    "description": "Reviewer notes file contents (schemaVersion 1.0); notes are attached to matching findings",
                 },
                 "lockfileDir": {
                     "type": "string",
@@ -172,7 +177,7 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "seculens-python", "version": "1.8.0"},
+                "serverInfo": {"name": "seculens-python", "version": "1.9.0"},
             },
         }
 
@@ -194,6 +199,7 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                 cool_off = args.get("coolOffDays")
                 cool_off_days = None if cool_off is None else parse_cool_off_days(cool_off)
                 waivers = None if args.get("waivers") is None else validate_waivers(args["waivers"])
+                notes = None if args.get("notes") is None else validate_notes(args["notes"])
                 sbom_path = Path(args["sbomPath"]).resolve()
                 raw = sbom_path.read_text(encoding="utf-8")
                 sbom = parse_sbom(json.loads(raw))
@@ -230,6 +236,8 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                     report["findings"] = apply_waivers(
                         report["findings"], waivers["waivers"], report["createdAt"][:10]
                     )
+                if notes is not None:
+                    report["findings"] = apply_notes(report["findings"], notes["notes"])
                 counted = unwaived(report["findings"])
                 affected_vulns = sum(
                     1
@@ -275,6 +283,7 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                 status = evaluate_license(expr, policy)
                 content_text = json.dumps({"expression": expr, "status": status})
             elif name == "seculens_generate_report":
+                notes = None if args.get("notes") is None else validate_notes(args["notes"])
                 sbom_path = Path(args["sbomPath"]).resolve()
                 raw = sbom_path.read_text(encoding="utf-8")
                 sbom = parse_sbom(json.loads(raw))

@@ -13,7 +13,7 @@ from referencing import Registry, Resource
 SCHEMAS = Path(__file__).parent / "schemas"
 
 
-@lru_cache(maxsize=7)
+@lru_cache(maxsize=16)
 def _validator(name: str) -> Draft7Validator:
     registry = Registry()
     for filename in ("spdx.schema.json", "jsf-0.82.schema.json", "cryptography-defs.schema.json"):
@@ -28,15 +28,20 @@ def validate_document(data: Any, kind: str = "sbom") -> dict[str, Any]:
         version = data.get("schemaVersion") if isinstance(data, dict) else None
         name = (
             f"report-{version}.schema.json"
-            if version in ("1.1", "1.2")
-            else "report-1.3.schema.json"
+            if version in ("1.1", "1.2", "1.3")
+            else "report-1.4.schema.json"
         )
     elif kind == "waivers":
         name = "waivers-1.0.schema.json"
     elif kind == "diff":
-        name = "diff-1.0.schema.json"
+        version = data.get("schemaVersion") if isinstance(data, dict) else None
+        name = "diff-1.0.schema.json" if version == "1.0" else "diff-1.1.schema.json"
+    elif kind == "notes":
+        name = "notes-1.0.schema.json"
+    elif kind == "template":
+        name = "template-1.0.schema.json"
     elif kind != "sbom":
-        raise ValueError("Kind must be sbom, report, waivers or diff")
+        raise ValueError("Kind must be sbom, report, waivers, diff, notes or template")
     elif (
         isinstance(data, dict)
         and data.get("bomFormat") == "CycloneDX"
