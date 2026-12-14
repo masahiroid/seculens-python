@@ -2,9 +2,33 @@
 
 [English](README.md) | [日本語](README.jp.md)
 
-SecuLensの独立したPython実装です。SPDX／CycloneDX JSONのSBOMをOSVの脆弱性情報と照合し、SPDXライセンス式のポリシー評価、PythonのAST解析、顧客提出用Word・JSONレポートの生成を行います。Python 3.11以降が必要です。Node.jsやTrivyの実行環境は不要です。
+SPDX・CycloneDX（JSON形式）のSBOMから、顧客への報告やチーム内レビューに使える日本語または英語のWordレポートを作成する、SecuLensの独立したPython実装です。依存関係をOSVの脆弱性情報と照合し、SPDXライセンス式のポリシー確認、PythonのAST解析を行い、判定根拠を含む結果をJSONでも出力します。Python 3.11以降が必要です。Node.jsやTrivyの実行環境は不要です。
 
-初期リリースであり、完全なSASTや法令遵守の判定ではありません。脆弱性の一致は指定したデータベースに基づく根拠、ASTの検出は確認候補です。
+[![サンプルSBOMから生成した日本語Wordレポートの1ページ目](https://raw.githubusercontent.com/masahiroid/seculens/main/samples/preview-ja.png)](https://github.com/masahiroid/seculens/blob/main/samples/report-ja.docx)
+
+**インストール前に確認できるサンプル：** 入力SBOMはこのリポジトリの[`examples/cyclonedx.json`](https://github.com/masahiroid/seculens-python/blob/main/examples/cyclonedx.json)です。同じSBOMと説明用の合成脆弱性データから、架空の顧客名でnpm版が生成した[Wordレポート](https://github.com/masahiroid/seculens/blob/main/samples/report-ja.docx)と[JSON](https://github.com/masahiroid/seculens/blob/main/samples/report-ja.json)を確認できます。脆弱性とライセンスの検出結果は3つの実装で一致します。
+
+詳しい使い方：[Zennの実演記事](https://zenn.dev/masahiroid/articles/seculens-evidence-and-rescan)・[TIPの製品ページ](https://tip.co.jp/seculens/)・[npm版](https://github.com/masahiroid/seculens/blob/main/README.jp.md)。エディター上でSBOMを確認するなら[SBOM Vulnerability Scanner](https://marketplace.visualstudio.com/items?itemName=masahirocom.sbom-vulnerability-scanner)、CIや定期実行でレポートを作るならSecuLensが向いています。
+
+完全なSASTや法令遵守の判定ではありません。脆弱性の一致は指定したデータベースに基づく根拠、ASTの検出は確認候補です。
+
+## 最短手順：サンプルSBOMから日本語Wordレポートを作る
+
+サンプルファイルはPyPIのパッケージに含まれないため、GitHubから取得します（ネットワーク接続が必要なのは取得時だけです）。
+
+```sh
+mkdir seculens-demo && cd seculens-demo
+python3 -m venv .venv && . .venv/bin/activate
+python -m pip install seculens
+for f in cyclonedx.json database.json policy.json; do
+  curl -fsSLO "https://raw.githubusercontent.com/masahiroid/seculens-python/main/examples/$f"
+done
+seculens scan cyclonedx.json --db database.json --policy policy.json \
+  --customer "Sample Customer Inc." --target "Demo Storefront" \
+  --lang ja --report-style customer --output reports/sample
+```
+
+`reports/sample/report.docx`（日本語Wordレポート）と`reports/sample/report.json`が作成され、入力の`sbom.json`と`database.json`の写しも保存されます。検査自体は取得した合成データを`--db`で指定するため、ネットワークに接続しません。自分のSBOMを検査するときは`--db …`の代わりに`--fetch-osv`を指定します。この場合はネットワーク接続が必要で、パッケージ名とエコシステムを`api.osv.dev`へ送信します。
 
 ## インストール
 
@@ -38,7 +62,7 @@ seculens wizard --lang ja
 
 最後に設定を確認して開始します。入力終了（EOF）や最後の確認で`n`を選ぶと中止し、Ctrl+Cでも中断できます。OSVへ送信する情報は実行前に表示します。相対パスは現在の作業フォルダーを基準に指定してください。従来の`scan`／`sbom`コマンドも使えます。
 
-## オフラインでの実行例
+## リポジトリのサンプルをオフラインで実行する
 
 リポジトリ内のサンプルを使う例：
 
