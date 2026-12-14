@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "seculens"
 version = "1.9.0"
-description = "Independent Python SBOM vulnerability matching, license policies, static analysis and Word reports"
+description = "Turn SPDX and CycloneDX SBOMs into English or Japanese Word reports: OSV vulnerability matching, license policy checks, Python static analysis and JSON results with evidence"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "src/seculens/assets/OFL.txt"]
 authors = [{name = "SecuLens contributors"}]
-keywords = ["sbom", "security", "spdx", "cyclonedx", "vulnerability", "static-analysis", "docx"]
+keywords = ["sbom", "security", "spdx", "cyclonedx", "vulnerability", "osv", "license", "static-analysis", "docx", "word-report", "report"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
