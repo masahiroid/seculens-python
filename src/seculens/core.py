@@ -15,7 +15,7 @@ from .remediation import upgrade_target
 from .sbom import parse_sbom
 from .severity import merge_severity, record_severity
 
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 
 LIMITATIONS = [
     "No match means no matching record in the supplied database snapshot, not absence of vulnerabilities.",
