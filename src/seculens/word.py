@@ -50,6 +50,7 @@ _TRANSLATIONS = {
     "Packagist matching follows Composer version normalization (up to four numeric parts and dev/alpha/beta/RC/stable/patch stability); branch versions such as dev-main or 1.x-dev are unassessed.": "PackagistはComposerのバージョン正規化（最大4桁の数値とdev/alpha/beta/RC/stable/patchの安定度）に従って照合します。dev-mainや1.x-devなどのブランチ指定は未判定になります。",
     "Waivers record customer-approved decisions that SecuLens does not verify; waived findings remain in the report and are excluded only from exit codes.": "適用除外（waiver）は顧客が承認した判断を記録したもので、SecuLensはその内容を検証しません。適用除外した指摘は報告書に残り、終了コードの判定からのみ除外されます。",
     "Remediate the finding or renew the waiver after a new review.": "指摘に対応するか、再審査のうえ適用除外を更新してください。",
+    "Release dates could not be retrieved for some npm, PyPI or Packagist components; those components were not checked against the cool-off period.": "一部のnpm・PyPI・Packagistコンポーネントは公開日を取得できなかったため、クールオフ期間の確認を行っていません。",
     "Reviewer notes are supplied commentary that SecuLens does not verify.": "レビュアーノートは提供されたコメントであり、SecuLensはその内容を検証しません。",
     "Remove the note, or correct its ruleId or subject.": "ノートを削除するか、ruleIdまたはsubjectを修正してください。",
     "Remove the waiver, or correct its ruleId or subject.": "適用除外を削除するか、ruleIdまたはsubjectを修正してください。",

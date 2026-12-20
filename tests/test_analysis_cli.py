@@ -210,3 +210,29 @@ def test_cli_reports_insecure_lockfile_next_to_sbom(tmp_path):
         f["ruleId"] == "SC-INSECURE-REGISTRY-URL" and f["subject"] == "acme/http"
         for f in report["findings"]
     )
+
+
+def test_cli_records_cool_off_limitation_when_offline(tmp_path, monkeypatch):
+    import urllib.request
+
+    def offline(*_args, **_kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    out = tmp_path / "out"
+    code = main(
+        [
+            "scan",
+            str(ROOT / "examples/cyclonedx.json"),
+            "--db",
+            str(ROOT / "examples/database.json"),
+            "--cool-off",
+            "7",
+            "-o",
+            str(out),
+        ]
+    )
+    assert code in (0, 1)
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    assert any("Release dates could not be retrieved" in x for x in report["limitations"])
+    assert not [f for f in report["findings"] if f["ruleId"] == "SC-PACKAGE-AGE-UNVERIFIED"]

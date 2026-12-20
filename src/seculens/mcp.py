@@ -11,7 +11,12 @@ from .analysis import analyze
 from .core import VERSION, scan_sbom, sha256
 from .database import fetch_database, validate_database
 from .diff import diff_reports
-from .integrity import check_lockfile_integrity, check_package_cool_off, parse_cool_off_days
+from .integrity import (
+    COOL_OFF_LIMITATION,
+    assess_package_cool_off,
+    check_lockfile_integrity,
+    parse_cool_off_days,
+)
 from .licenses import evaluate_license
 from .notes import apply_notes, validate_notes
 from .sbom import parse_sbom
@@ -177,7 +182,7 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "seculens-python", "version": "1.9.1"},
+                "serverInfo": {"name": "seculens-python", "version": "1.9.2"},
             },
         }
 
@@ -229,9 +234,10 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                 )
                 report["findings"].extend(check_lockfile_integrity(lockfile_dir, sbom))
                 if cool_off_days is not None:
-                    report["findings"].extend(
-                        check_package_cool_off(sbom["components"], cool_off_days)
-                    )
+                    cool_off = assess_package_cool_off(sbom["components"], cool_off_days)
+                    report["findings"].extend(cool_off["findings"])
+                    if cool_off["unverified"]:
+                        report["limitations"].append(COOL_OFF_LIMITATION)
                 if waivers is not None:
                     report["findings"] = apply_waivers(
                         report["findings"], waivers["waivers"], report["createdAt"][:10]
@@ -259,6 +265,7 @@ def handle_mcp_request(request: dict[str, Any]) -> dict[str, Any] | None:
                             "deniedLicenses": denied_licenses,
                         },
                         "findings": report["findings"],
+                        "limitations": report["limitations"],
                     },
                     indent=2,
                 )

@@ -86,8 +86,11 @@ from pathlib import Path  # noqa: E402
 import pytest  # noqa: E402
 
 from seculens import (  # noqa: E402
+    COOL_OFF_LIMITATION,
+    assess_package_cool_off,
     check_package_cool_off,
     cool_off_findings,
+    cool_off_unverified,
     expand_packagist_versions,
     fetch_release_dates,
     parse_cool_off_days,
@@ -226,3 +229,31 @@ def test_expand_packagist_versions_honours_unset():
         {"version": "2.0.0", "time": "t2", "license": ["MIT"]},
         {"version": "1.0.0", "time": "t2"},
     ]
+
+
+def test_shared_cool_off_unverified_fixture():
+    f = SHARED["coolOff"]
+    assert cool_off_unverified(f["components"], f["published"]) == f["expectedUnverified"]
+
+
+def test_assess_package_cool_off_returns_findings_and_unverified():
+    f = SHARED["coolOff"]
+    result = assess_package_cool_off(
+        f["components"], f["minDays"], _now(f["now"]), lambda _c: f["published"]
+    )
+    assert result == {"findings": f["expected"], "unverified": f["expectedUnverified"]}
+    empty = assess_package_cool_off(f["components"], f["minDays"], _now(f["now"]), lambda _c: {})
+    assert empty["findings"] == []
+    assert empty["unverified"] == [
+        "fresh@1.0.0",
+        "@scope/fresh@2.0.0",
+        "edge@1.0.0",
+        "almost@1.0.0",
+        "future@1.0.0",
+        "unknown@1.0.0",
+        "naive@1.0.0",
+        "bad@1.0.0",
+        "requests@2.40.0",
+        "acme/lib@1.2.0",
+    ]
+    assert "could not be retrieved" in COOL_OFF_LIMITATION

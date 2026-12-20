@@ -111,6 +111,19 @@ def test_mcp_scan_lockfile_dir_and_invalid_cool_off(tmp_path):
     assert ok["result"]["isError"] is False
     findings = json.loads(ok["result"]["content"][0]["text"])["findings"]
     assert any(f["ruleId"] == "SC-INSECURE-REGISTRY-URL" for f in findings)
+    assert json.loads(ok["result"]["content"][0]["text"])["limitations"]
+    import urllib.request
+
+    def offline(*_args, **_kwargs):
+        raise OSError("offline")
+
+    original = urllib.request.urlopen
+    urllib.request.urlopen = offline
+    try:
+        text = call(coolOffDays=7)["result"]["content"][0]["text"]
+    finally:
+        urllib.request.urlopen = original
+    assert any("Release dates could not be retrieved" in x for x in json.loads(text)["limitations"])
     for days in (0, 1.5, "x"):
         bad = call(coolOffDays=days)
         assert bad["result"]["isError"] is True

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2
+
+- Fix: `--cool-off` no longer passes silently when a release date cannot be retrieved. The report adds a coverage limitation (translated in the Japanese Word report) whenever any npm, PyPI or Packagist component could not be checked. MCP `seculens_scan` does the same and now returns the report's `limitations`.
+- Add `assess_package_cool_off`, `cool_off_unverified` and `COOL_OFF_LIMITATION`; `check_package_cool_off` is unchanged. The shared `supply-chain.json` fixture gains `expectedUnverified`.
+- Dependencies: no changes were needed. No known vulnerabilities in runtime or development dependencies.
+
 ## 1.9.1
 
 - Docs: README and README.jp open with what SecuLens produces (Word and JSON reports from SPDX and CycloneDX SBOMs), a sample report preview a quick start that installs from PyPI and downloads the sample SBOM, and links to the other implementations, the Zenn walkthrough and the TIP product page. Package description and keywords mention SPDX, CycloneDX, SBOM, OSV and Word reports.

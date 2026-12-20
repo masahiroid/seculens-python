@@ -14,7 +14,12 @@ from .analysis import analyze
 from .core import VERSION, scan_sbom, sha256
 from .database import fetch_database, validate_database
 from .diff import diff_reports, failing_new
-from .integrity import check_lockfile_integrity, check_package_cool_off, parse_cool_off_days
+from .integrity import (
+    COOL_OFF_LIMITATION,
+    assess_package_cool_off,
+    check_lockfile_integrity,
+    parse_cool_off_days,
+)
 from .mcp import run_mcp_server
 from .notes import NOTES_LIMITATION, apply_notes, validate_notes
 from .sbom import parse_sbom
@@ -57,7 +62,7 @@ def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="seculens", description="SBOM assessment and evidence-based customer reports"
     )
-    parser.add_argument("--version", action="version", version="1.9.1")
+    parser.add_argument("--version", action="version", version="1.9.2")
     commands = parser.add_subparsers(dest="command", required=True)
     interactive = commands.add_parser("wizard", help="Interactive setup in English or Japanese")
     interactive.add_argument("--lang", choices=("en", "ja"))
@@ -239,9 +244,10 @@ def _main(argv: list[str] | None = None) -> int:
         else:
             report["findings"].extend(check_lockfile_integrity(opts.sbom.parent, parsed))
         if opts.cool_off is not None:
-            report["findings"].extend(
-                check_package_cool_off(parsed["components"], min_days=opts.cool_off)
-            )
+            cool_off = assess_package_cool_off(parsed["components"], min_days=opts.cool_off)
+            report["findings"].extend(cool_off["findings"])
+            if cool_off["unverified"]:
+                report["limitations"].append(COOL_OFF_LIMITATION)
         if waivers is not None:
             report["findings"] = apply_waivers(
                 report["findings"], waivers["waivers"], report["createdAt"][:10]

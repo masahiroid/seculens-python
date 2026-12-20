@@ -298,6 +298,37 @@ def fetch_release_dates(
     return dates
 
 
+COOL_OFF_LIMITATION = (
+    "Release dates could not be retrieved for some npm, PyPI or Packagist components; "
+    "those components were not checked against the cool-off period."
+)
+
+
+def cool_off_unverified(components: list[dict[str, Any]], published: ReleaseDates) -> list[str]:
+    """Subjects (``name@version``) of cool-off targets with no usable release timestamp."""
+    unverified: list[str] = []
+    for c in _cool_off_targets(components):
+        subject = f"{c['name']}@{c['version']}"
+        time_str = (published.get(c["ecosystem"]) or {}).get(subject)
+        if not isinstance(time_str, str) or _timestamp_ms(time_str) is None:
+            unverified.append(subject)
+    return unverified
+
+
+def assess_package_cool_off(
+    components: list[dict[str, Any]],
+    min_days: int = 7,
+    now: datetime | None = None,
+    lookup: Callable[[list[dict[str, Any]]], ReleaseDates] = fetch_release_dates,
+) -> dict[str, list[Any]]:
+    """Cool-off findings plus the subjects whose release date could not be checked."""
+    published = lookup(components)
+    return {
+        "findings": cool_off_findings(components, published, min_days, now or datetime.now(UTC)),
+        "unverified": cool_off_unverified(components, published),
+    }
+
+
 def check_package_cool_off(
     components: list[dict[str, Any]],
     min_days: int = 7,
