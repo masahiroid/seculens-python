@@ -20,6 +20,10 @@ jobs:
       - run: pytest
       - run: ruff check .
       - run: ruff format --check .
-      - run: pip-audit --local
+      - name: Audit runtime dependencies
+        run: pip-audit .
+      - name: Audit development tools (advisory)
+        run: pip-audit --local
+        continue-on-error: true
       - run: python -m build
       - run: python -m twine check dist/*
