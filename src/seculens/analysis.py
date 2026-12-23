@@ -8,6 +8,8 @@ import tokenize
 from pathlib import Path
 from typing import Any
 
+from .dataflow import dataflow_findings
+
 _IGNORED = {
     ".git",
     ".venv",
@@ -239,6 +241,11 @@ def analyze(directory: str | Path) -> list[dict[str, Any]]:
                         "Function complexity exceeds the baseline",
                         f"cyclomatic={complexity}; nesting={depth}; thresholds=10,4",
                     )
+        findings.extend(
+            dataflow_findings(
+                tree, source, relative, lambda node, aliases=aliases: _qualified(node, aliases)
+            )
+        )
     findings.extend(check_lifecycle_scripts(root))
     return sorted(findings, key=lambda f: (f["file"], f.get("line", 0), f["ruleId"]))
 

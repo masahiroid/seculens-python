@@ -235,7 +235,9 @@ seculens scan sbom.json --db osv.json --template template.json
 
 `--source`で`.py`ファイルを読み込み、インポート・実行せずに解析します。`eval`／`exec`、OSのシェル呼び出し、リテラルの`shell=True`を使う`subprocess`、pickleのデシリアライズ、安全なローダーが明示されていないYAML読み込みを確認候補として検出します。循環的複雑度が10を超える場合、ネスト深度が4を超える場合も確認対象です。
 
-インポートと別名は構文から識別しますが、同名のローカル変数、動的な別名、データフロー、悪用可能性は解決しません。構文エラーは解析範囲の不足として記録します。仮想環境、依存関係・ビルドフォルダー、シンボリックリンクはスキップします。JS／TSソース解析には[TypeScript版](https://github.com/masahiroid/seculens)を使ってください。PHPソース解析には[独立したPHP版](https://github.com/masahiroid/seculens-php)を使ってください。
+データフロールール（`PY-TAINT-*`）は、1つの関数内（またはモジュールのトップレベル）でユーザー入力をソースの記述順に追跡します。ソースは`request.args`・`.form`・`.values`・`.json`・`.data`・`.cookies`・`.headers`・`.files`・`.GET`・`.POST`・`.body`・`.query_params`（Flaskの`request`または`request`という名前の変数）、`sys.argv`、`input()`です。代入（タプルへの代入を含む）、`+=`、セイウチ演算子、`for`の変数、f文字列、書式化、関数呼び出しを通じて汚染が伝わり、再代入または`int`、`float`、`bool`、`shlex.quote`、`html.escape`、`markupsafe.escape`、`os.path.basename`、`urllib.parse.quote`／`quote_plus`、`werkzeug.utils.secure_filename`を通すと解除されます。シンクは`eval`／`exec`（`PY-TAINT-CODE`）、`os.system`・`os.popen`・`subprocess`の呼び出し（`PY-TAINT-COMMAND`）、`.execute`・`.executemany`・`.executescript`・`.raw`の第1引数（`PY-TAINT-SQL`）、`render_template_string`・`Markup`・`mark_safe`（`PY-TAINT-HTML`）、`open`・`os.remove`・`os.unlink`・`os.listdir`・`shutil.rmtree`・`flask.send_file`の第1引数（`PY-TAINT-PATH`）、`pickle.load(s)`・`marshal.loads`・`yaml.unsafe_load`の第1引数（`PY-TAINT-DESERIALIZATION`）です。根拠には`source request.args (line 5) -> sink os.system (line 7)`のようにソースとシンクの行を記録します。引数はソースとして扱わず、入れ子の関数とlambdaは別のスコープです。分岐は条件を考慮せず記述順に読みます。
+
+インポートと別名は構文から識別しますが、同名のローカル変数、動的な別名、関数間のデータフロー、悪用可能性は解決しません。構文エラーは解析範囲の不足として記録します。仮想環境、依存関係・ビルドフォルダー、シンボリックリンクはスキップします。JS／TSソース解析には[TypeScript版](https://github.com/masahiroid/seculens)を使ってください。PHPソース解析には[独立したPHP版](https://github.com/masahiroid/seculens-php)を使ってください。
 
 ## スキーマ検証
 

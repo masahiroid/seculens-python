@@ -6,7 +6,7 @@ The Python implementation owns SBOM normalization, ecosystem version comparisons
 
 `validation.py` validates SBOM and report JSON offline against the schemas bundled in `src/seculens/schemas/` (shared byte-for-byte with the TypeScript and PHP repositories). It never resolves remote references.
 
-Advisory IDs and aliases are merged transitively per component. No CVSS severity is inferred from match count. `cvss4.py` scores CVSS 4.0 vectors, and `priority.py` ranks findings from the policy `context` without changing severity. Unknown package identities, unsupported version syntax and unevaluable candidate ranges are reported as incomplete coverage. Syntax errors are also coverage findings. Static review candidates do not establish exploitability.
+Advisory IDs and aliases are merged transitively per component. No CVSS severity is inferred from match count. `cvss4.py` scores CVSS 4.0 vectors, and `priority.py` ranks findings from the policy `context` without changing severity. Unknown package identities, unsupported version syntax and unevaluable candidate ranges are reported as incomplete coverage. Syntax errors are also coverage findings. Static review candidates do not establish exploitability. `dataflow.py` tracks taint from user input sources to sinks within one function or the module's top level; the shared `dataflow.json` fixture holds the cases for all three implementations, and this repository checks the Python ones.
 
 Offline mode saves the exact supplied SBOM and database text. OSV mode saves the fetched candidate records and performs version comparison locally, rather than trusting version-filtered remote matches. SPDX license obligations beyond the configured allow/deny policy are not determined.
 

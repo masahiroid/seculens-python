@@ -28,7 +28,7 @@ from .validation import validate_document
 from .waivers import apply_waivers, is_calendar_date, unwaived, validate_waivers
 from .word import write_word_report
 
-__version__ = "1.9.2"
+__version__ = "1.10.0"
 __all__ = [
     "scan_sbom",
     "validate_document",
